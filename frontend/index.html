@@ -112,7 +112,30 @@
 
     const responseBox = document.getElementById("responseBox");
 
-    let chatHistory = [];
+    
+    let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
+
+    let conversations = [];
+    let currentChatId = null;
+
+    conversations.push({
+    id: 1,
+    title: "New Chat",
+    messages: []
+    });
+
+    currentChatId = 1;
+    
+    console.log(conversations);
+    console.log(currentChatId);
+
+    let activeChat = conversations.find(function(chat){
+        return chat.id == currentChatId;
+    });   
+    
+    console.log(activeChat);
+
+    
 
     function addMessage(message, sender) {
         const newDiv = document.createElement("div");
@@ -127,13 +150,14 @@
 
     }
 
+    chatHistory.forEach(function(item) {
+        addMessage(item.content, item.role);
+    })
+
 
 
 
     sendButton.addEventListener("click", async function () {
-
-        sendButton.disabled = true;
-
 
         const message = input.value.trim();
 
@@ -141,9 +165,11 @@
             return;
         }
 
+        sendButton.disabled = true;
+
         addMessage(message, "user");
 
-        chatHistory.push({
+        activeChat.messages.push({
             "role": "user",
             "content": message
         });
@@ -199,14 +225,17 @@
             });
             console.log(chatHistory);
 
+            localStorage.setItem("chatHistory", JSON.stringify(chatHistory));
+
             loadingDiv.textContent = answer.response;
 
         }
 
         catch (error) {
             console.log(error);
-            console.log(error.message);
-            loadingDiv.textContent = "Something went wrong";
+            chatHistory.pop(); // that user message never got a reply, so drop it
+            input.value = message;  
+            loadingDiv.textContent = "Something went wrong. Your message is back in the box. Press Send to retry.";
         }
 
         finally {
