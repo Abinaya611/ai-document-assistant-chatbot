@@ -65,7 +65,4 @@ def home():
         "message": "Hello from my Backend"
     }
 
-
-# print("USAGE:", response.usage)
-# print("MODEL:", response.model)
-# print("ROLE:", response.choices[0].message.role)
+ 
