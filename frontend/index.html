@@ -112,7 +112,7 @@
 
     const responseBox = document.getElementById("responseBox");
 
-    let chatHistory = [];
+    let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
 
     function addMessage(message, sender) {
         const newDiv = document.createElement("div");
@@ -124,16 +124,13 @@
             top: responseBox.scrollHeight,
             behavior: "smooth"
         });
-
     }
 
-
-
+    chatHistory.forEach(function (item) {
+        addMessage(item.content, item.role);
+    });
 
     sendButton.addEventListener("click", async function () {
-
-        sendButton.disabled = true;
-
 
         const message = input.value.trim();
 
@@ -141,78 +138,69 @@
             return;
         }
 
+        sendButton.disabled = true;
+
         addMessage(message, "user");
 
-        chatHistory.push({
-            "role": "user",
-            "content": message
-        });
+        const userMsg = {
+            role: "user",
+            content: message
+        };
 
         input.value = "";
 
         const loadingDiv = document.createElement("div");
         loadingDiv.textContent = "Thinking...";
         loadingDiv.className = "message assistant";
-
         responseBox.appendChild(loadingDiv);
 
-
         try {
-            // response = backend response obj containing response body status 
-
             const response = await fetch("http://127.0.0.1:8000/chat", {
-
-
                 method: "POST",
-
-
                 headers: {
-
                     "Content-Type": "application/json"
-
                 },
-
-
                 body: JSON.stringify({
-
-                    messages: chatHistory
-
+                    messages: [...chatHistory, userMsg]
                 })
-
-
-            })
+            });
 
             if (!response.ok) {
                 throw new Error("Request Failed");
             }
 
+            const answer = await response.json();
 
-            const answer = await response.json(); // answer = actual json data ->   js object this conversion takes time so using await
-            //Because reading and parsing the response body is asynchronous.
+            chatHistory.push(
+                userMsg,
+                {
+                    role: "assistant",
+                    content: answer.response
+                }
+            );
 
-            // response.json() returns a Promise, so you await it.
-
-
-            chatHistory.push({
-                "role": "assistant",
-                "content": answer.response
-            });
-            console.log(chatHistory);
+            localStorage.setItem(
+                "chatHistory",
+                JSON.stringify(chatHistory)
+            );
 
             loadingDiv.textContent = answer.response;
+
+            console.log(chatHistory);
 
         }
 
         catch (error) {
             console.log(error);
-            console.log(error.message);
-            loadingDiv.textContent = "Something went wrong";
+
+            input.value = message;
+
+            loadingDiv.textContent = "Something went wrong. Your message is back in the box. Press Send to retry.";
         }
 
         finally {
             sendButton.disabled = false;
         }
-
 
     });
 
@@ -222,7 +210,5 @@
         }
     });
 
-
 </script>
-
 </html>

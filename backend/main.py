@@ -14,7 +14,6 @@ client = Groq(api_key=api_key)
 
 
 def ask_llm(messages):
-    try:
 
         response = client.chat.completions.create(
             model="openai/gpt-oss-20b",
@@ -25,10 +24,6 @@ def ask_llm(messages):
         )
 
         return response.choices[0].message.content
-
-    except Exception as e:
-        print("LLM Error:", e)
-        return None
 
 
 app = FastAPI()
@@ -52,8 +47,13 @@ class ChatRequest(BaseModel):
 
 @app.post("/chat")
 def chat(request: ChatRequest):  # here request is a chatRequest object # ChatRequest validates the incoming json data ->Creates a ChatRequest object -> request = ChatRequest(message="How are you?")
-
-    answer = ask_llm(request.messages)
+    try:
+        answer = ask_llm(request.messages)
+    
+    except Exception as e:
+         print("LLM Error", e) #full detail stays in the server log
+         raise HTTPException(status_code=502, detail="LLM service failed")
+    
     return {
         "response": answer
     }
@@ -65,7 +65,4 @@ def home():
         "message": "Hello from my Backend"
     }
 
-
-# print("USAGE:", response.usage)
-# print("MODEL:", response.model)
-# print("ROLE:", response.choices[0].message.role)
+ 
