@@ -80,6 +80,10 @@
             margin-right: auto;
             text-align: left;
         }
+
+        .assistant p { margin: 0 0 8px; }
+        .assistant pre { background: #e2e8f0; padding: 10px; border-radius: 8px; overflow-x: auto; }
+        .assistant code { font-family: monospace; }
     </style>
 
 </head>
@@ -103,8 +107,19 @@
 
 </body>
 
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script> 
+<!-- Marked understands Markdown syntax and converts it into HTML.
+ So Marked converts formatting instructions(**) into elements(<strong>) the browser can display. -->
+<script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+<!-- DOMPurify Cleans potentially dangerous HTML -->
+
+
 
 <script>
+    function renderMarkdown(text) {
+        const html = marked.parse(text);   // markdown -> HTML
+        return DOMPurify.sanitize(html);   // remove anything dangerous
+    }
 
     const input = document.getElementById("message");
 
@@ -115,8 +130,15 @@
     let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
 
     function addMessage(message, sender) {
+
         const newDiv = document.createElement("div");
-        newDiv.textContent = message;
+        if (sender === "assistant") {
+            newDiv.innerHTML = renderMarkdown(message);
+        } 
+        else {
+            newDiv.textContent = message;
+        }
+        
         newDiv.className = `message ${sender}`;
         responseBox.appendChild(newDiv);
 
@@ -189,7 +211,7 @@
                     if (data === "[DONE]") continue;
 
                     fullText += JSON.parse(data);
-                    loadingDiv.textContent = fullText;
+                    loadingDiv.innerHTML = renderMarkdown(fullText);
                 }   
 
                 responseBox.scrollTop = responseBox.scrollHeight;
