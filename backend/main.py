@@ -1,9 +1,13 @@
 import os
 from dotenv import load_dotenv
 from groq import Groq
+import json
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
+
+
 
 
 load_dotenv() #Loads API key from .env
@@ -24,6 +28,18 @@ def ask_llm(messages):
         )
 
         return response.choices[0].message.content
+
+def stream_llm(messages):
+    stream = client.chat.completions.create(
+        model="openai/gpt-oss-20b",
+        messages=[msg.model_dump() for msg in messages],
+        stream=True,
+    )
+    for chunk in stream:
+        token = chunk.choices[0].delta.content
+        if token:                                   # some chunks have no text
+            yield f"data: {json.dumps(token)}\n\n"  #data: is part of the Server-Sent Events (SSE) format.
+    yield "data: [DONE]\n\n"
 
 
 app = FastAPI()
@@ -57,6 +73,17 @@ def chat(request: ChatRequest):  # here request is a chatRequest object # ChatRe
     return {
         "response": answer
     }
+
+@app.post("/chat/stream")
+def chat_stream(request: ChatRequest):
+    def event_generator():
+        try:
+            yield from stream_llm(request.messages)
+        except Exception as e:
+            print("LLM Error:", e)
+            yield "event: error\ndata: LLM service failed\n\n"
+
+    return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
 @app.get("/")
