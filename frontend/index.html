@@ -127,7 +127,29 @@
 
     const responseBox = document.getElementById("responseBox");
 
-    let chatHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
+    let chats = JSON.parse(localStorage.getItem("chats")) || [];
+    let activeChatId = JSON.parse(localStorage.getItem("activeChatId")) || null;
+
+    // one-time migration: old single chat -> first chat in the list
+    if (chats.length === 0) {
+        const oldHistory = JSON.parse(localStorage.getItem("chatHistory")) || [];
+        chats.push({ id: Date.now(), title: "New Chat", messages: oldHistory });
+        activeChatId = chats[0].id;
+    }
+
+    // if the saved active id no longer exists, fall back to the first chat
+    if (!chats.find(function (c) { return c.id === activeChatId; })) {
+        activeChatId = chats[0].id;
+    }
+
+    function getActiveChat() {
+        return chats.find(function (c) { return c.id === activeChatId; });
+    }
+
+    function saveChats() {
+        localStorage.setItem("chats", JSON.stringify(chats));
+        localStorage.setItem("activeChatId", JSON.stringify(activeChatId));
+    }
 
     function addMessage(message, sender) {
 
@@ -148,7 +170,7 @@
         });
     }
 
-    chatHistory.forEach(function (item) {
+    getActiveChat().messages.forEach(function (item) {
         addMessage(item.content, item.role);
     });
 
@@ -180,7 +202,7 @@
             const response = await fetch("http://127.0.0.1:8000/chat/stream", {   // new URL
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ messages: [...chatHistory, userMsg] })
+                body: JSON.stringify({  messages: [...getActiveChat().messages, userMsg] })
             });
 
             if (!response.ok) {
@@ -217,9 +239,9 @@
                 responseBox.scrollTop = responseBox.scrollHeight;
             }
 
-            // success: save both turns together, same rule as before
-            chatHistory.push(userMsg, { role: "assistant", content: fullText });
-            localStorage.setItem("chatHistory", JSON.stringify(chatHistory));
+            
+            getActiveChat().messages.push(userMsg, { role: "assistant", content: fullText });
+            saveChats();
         }
 
         catch (error) {
